@@ -55,6 +55,9 @@ export function InjectBranchModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="inject-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-lg rounded-lg border border-[#E2E0D8] bg-white p-6 shadow-lg">
         <div className="flex items-start justify-between gap-4">
