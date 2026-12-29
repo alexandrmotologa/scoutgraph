@@ -1,16 +1,64 @@
-# scoutgraph
+<p align="center">
+  <img src="docs/images/logo.png?raw=true" alt="scoutgraph Logo" width="130" style="border-radius: 24px;" />
+</p>
 
-Parallel deep-research multi-agent workbench built with Python 3.12, FastAPI, LangGraph (`Send()` fan-out and fan-in), PostgreSQL (`pgvector` and `tsvector`), and Next.js 15.
+<h1 align="center">scoutgraph</h1>
+
+<p align="center">
+  <a href="https://github.com/alexandrmotologa/scoutgraph/actions/workflows/ci.yml"><img src="https://github.com/alexandrmotologa/scoutgraph/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <a href="https://scoutgraph-henna.vercel.app"><img src="https://img.shields.io/badge/demo-live-166534" alt="Live Demo" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-18181B" alt="License MIT" /></a>
+  <img src="https://img.shields.io/badge/python-3.12-0E7490" alt="Python 3.12" />
+  <img src="https://img.shields.io/badge/LangGraph-Send()-0E7490" alt="LangGraph Send()" />
+  <img src="https://img.shields.io/badge/Next.js-15-18181B" alt="Next.js 15" />
+</p>
+
+<p align="center">
+  Parallel deep-research multi-agent workbench built with Python 3.12, FastAPI, LangGraph (<code>Send()</code> fan-out and fan-in), PostgreSQL (<code>pgvector</code> and <code>tsvector</code>), and Next.js 15.
+</p>
+
+<p align="center">
+  <a href="https://scoutgraph-henna.vercel.app"><strong>Open Live Demo</strong></a>
+</p>
+
+---
 
 `scoutgraph` breaks a multi-part technical or business question into isolated research branches, quarantines raw retrieved documents outside the synthesizer context window, exposes live mid-flight branch steering (cancel or inject new angles), prunes unsupported claims visually, and links every surviving sentence in the brief to its exact verbatim source chunk.
+
+## Live Walkthrough
+
+<p align="center">
+  <img src="docs/images/scoutgraph_demo.gif" alt="scoutgraph parallel deep-research demo showing fan-out branches, context quarantine, claim pruning, mid-flight steering, and bipartite citation graph" width="900" />
+</p>
+
+## Interface Screenshots
+
+| Parallel Research Desk | Claim Pruning & Sticky Source Reader |
+| --- | --- |
+| ![Parallel Research Desk](docs/images/scoutgraph_desk.png) | ![Claim Pruning and Sticky Source Reader](docs/images/scoutgraph_pruned.png) |
+
+| Mid-Flight Branch Steering (Cancel & Inject) | Bipartite Claim-to-Source Graph |
+| --- | --- |
+| ![Mid-Flight Steering](docs/images/scoutgraph_steering.png) | ![Bipartite Citation Graph](docs/images/scoutgraph_citations.png) |
+
+| Seeded & Custom Research Corpus | Mobile View (375px) |
+| --- | --- |
+| ![Research Corpus](docs/images/scoutgraph_sources.png) | <img src="docs/images/scoutgraph_mobile.png" alt="Mobile Research View" width="260" /> |
 
 ## Core Capabilities
 
 - **LangGraph `Send()` Fan-Out / Fan-In**: A planner splits each question into 3 to 5 typed subtasks dispatched in parallel to isolated worker subagents (capped at 6 total branches per run).
 - **Context Quarantine Accounting**: Workers persist raw retrieved chunks to an external artifact store (`scoutgraph_artifacts`) and pass back only compact evidence cards (`claim`, `confidence`, `source_doc_id`, `chunk_id`, `verbatim_quote <= 240 chars`). Real token savings are tracked per branch and per run as `1 - (handoff_tokens / raw_tokens)`.
-- **Mid-Flight Branch Steering**: Cancel a noisy branch (`CANCELLED_BY_USER`) or inject a custom angle mid-run without re-running finished sibling branches. The synthesizer and verifier update the brief incrementally.
-- **Claim-to-Source Verification and Pruning**: Every sentence in the brief is checked against active evidence cards for keyword overlap and exact numeric parity. Sentences are classified as `VERIFIED`, `PARTIAL`, or `PRUNED`. Pruned statements remain struck through in the verification diff and are excluded from clean Markdown, CSV, and printable A4 exports.
-- **Hybrid Storage with Zero Paid Keys Required**: Works against Supabase PostgreSQL (`pgvector` HNSW cosine search + `tsvector` GIN full-text search with RRF) or local SQLite WAL fallback. Synthesis runs deterministically without API keys; setting `GEMINI_API_KEY` or `OPENAI_API_KEY` optionally refines prose while claim verification stays strictly deterministic.
+- **Mid-Flight Branch Steering**: Cancel a noisy branch (`CANCELLED_BY_USER`) during streaming or after completion, or inject a custom angle without re-running finished sibling branches. Duplicate angles are rejected with HTTP `409`.
+- **Claim-to-Source Verification and Pruning**: Every sentence in the brief is checked against active evidence cards for keyword overlap and exact numeric parity. Sentences are classified as `VERIFIED`, `PARTIAL`, or `PRUNED`. Identical draft statements across branches are deduplicated, pruned claims render in crimson strikethrough, and clean Markdown, CSV, and printable A4 memo exports omit pruned lines.
+- **Hybrid Storage with Zero Paid Keys Required**: Works against Supabase PostgreSQL (`pgvector` HNSW cosine search + `tsvector` GIN full-text search with RRF and fail-closed workspace RLS) or local SQLite WAL fallback. Synthesis runs deterministically without API keys; setting `GEMINI_API_KEY` or `OPENAI_API_KEY` optionally refines prose while claim verification stays strictly deterministic.
+
+## Security and Resilience
+
+- IP-scoped fixed-window rate limiting with an in-memory fallback when the database RPC is unavailable, preventing bypass via workspace header rotation.
+- Strict input bounds: question max 600 chars, injected angle max 300 chars, uploaded source max 30,000 chars, max 6 branches per run.
+- Optional URL ingestion is disabled by default (`SCOUTGRAPH_ENABLE_URL_INGEST=false`). When enabled, it enforces HTTPS, blocks private/loopback/metadata IPs pre-DNS and post-connect, disables redirects, and caps size at 512 KB.
+- Strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` headers on all routes.
 
 ## Ecosystem Positioning
 
@@ -71,13 +119,13 @@ Copy `.env.example` to `.env` if you want to connect Supabase PostgreSQL or an o
 | Variable | Purpose |
 | --- | --- |
 | `SUPABASE_URL` | Optional Supabase project URL for PostgreSQL persistence |
-| `SUPABASE_ANON_KEY` | Optional publishable/anon key scoped by fail-closed RLS headers |
+| `SUPABASE_ANON_KEY` | Optional publishable or anon key scoped by fail-closed RLS headers |
 | `GEMINI_API_KEY` | Optional Gemini key for prose refinement |
 | `OPENAI_API_KEY` | Optional OpenAI key for prose refinement |
 | `SCOUTGRAPH_SQLITE_PATH` | Optional local SQLite WAL file path |
 | `SCOUTGRAPH_ENABLE_URL_INGEST` | Enables optional SSRF-guarded HTTPS document import (`false` by default) |
 
-## Verification
+## Verification and Rollback
 
 ```bash
 # Backend lint and tests
@@ -89,6 +137,12 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+Production deployments on Vercel are immutable and versioned per commit. To roll back a release, promote the previous `READY` deployment in Vercel or revert the target commit on `main` (`git revert <sha> && git push`). Database migrations in `docs/supabase_schema.sql` are additive and idempotent.
+
+## Mascot Identity
+
+`scoutgraph` uses the **Scout Owl** mark because an owl surveys multiple paths silently at once, keeps noise outside its nest, and locks onto verifiable targets.
 
 ## License
 
