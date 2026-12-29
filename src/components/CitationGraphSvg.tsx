@@ -24,17 +24,30 @@ export function CitationGraphSvg({ claims, edges, cardMap }: Props) {
   const [activeSourceCode, setActiveSourceCode] = useState<string | null>(null);
 
   const uniqueSources = useMemo(() => {
-    const map = new Map<string, { code: string; title: string; domain: string }>();
+    const map = new Map<
+      string,
+      { code: string; title: string; domain: string; chunks: Set<number> }
+    >();
     for (const card of cardMap.values()) {
-      if (!map.has(card.source_code)) {
+      const existing = map.get(card.source_code);
+      if (!existing) {
         map.set(card.source_code, {
           code: card.source_code,
           title: card.doc_title,
           domain: card.domain_tag,
+          chunks: new Set([card.chunk_index]),
         });
+      } else {
+        existing.chunks.add(card.chunk_index);
       }
     }
-    return Array.from(map.values());
+    return Array.from(map.values()).map((src) => ({
+      ...src,
+      chunkLabel: Array.from(src.chunks)
+        .sort((a, b) => a - b)
+        .map((c) => `c${c}`)
+        .join(","),
+    }));
   }, [cardMap]);
 
   const width = 920;
@@ -206,7 +219,7 @@ export function CitationGraphSvg({ claims, edges, cardMap }: Props) {
                   fontWeight="500"
                   fill="#0E7490"
                 >
-                  {src.code}
+                  {src.code} · {src.chunkLabel}
                 </text>
                 <text x={pos.x + 12} y={pos.y + 29} fontSize="11.5" fill="#18181B">
                   {truncate(src.title, 36)}

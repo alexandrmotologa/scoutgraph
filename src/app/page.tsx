@@ -36,12 +36,14 @@ export default function ResearchHomePage() {
 
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [streamingRunId, setStreamingRunId] = useState<string | null>(null);
   const [streamStage, setStreamStage] = useState<string>("");
   const [liveBranches, setLiveBranches] = useState<BranchRecord[]>([]);
 
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [showPruned, setShowPruned] = useState(true);
+  const [confirmDeleteRunId, setConfirmDeleteRunId] = useState<string | null>(null);
 
   const [busyBranchId, setBusyBranchId] = useState<string | null>(null);
   const [injectOpen, setInjectOpen] = useState(false);
@@ -124,6 +126,7 @@ export default function ResearchHomePage() {
 
     setErrorMsg(null);
     setIsStreaming(true);
+    setStreamingRunId(null);
     setStreamStage("Planning parallel research branches...");
     setLiveBranches([]);
     setSelectedBranchId(null);
@@ -136,6 +139,9 @@ export default function ResearchHomePage() {
         selectedPresetKey,
         includeStressClaim,
         {
+          onRunCreated: (runId) => {
+            setStreamingRunId(runId);
+          },
           onPlanner: (_runId, branches) => {
             setStreamStage(`Fan-out across ${branches.length} parallel branches`);
             setLiveBranches(branches);
@@ -198,26 +204,36 @@ export default function ResearchHomePage() {
       }
     } finally {
       setIsStreaming(false);
+      setStreamingRunId(null);
       setStreamStage("");
     }
   }
 
   async function handleCancelBranch(branchId: string) {
-    if (!activeRun) return;
+    const targetRunId = isStreaming ? streamingRunId : activeRun?.run_id;
+    if (!targetRunId) return;
     setBusyBranchId(branchId);
     setErrorMsg(null);
     try {
-      const updated = await cancelBranch(activeRun.run_id, branchId);
-      setActiveRun(updated);
-      setRuns((prev) =>
-        prev.map((r) => (r.run_id === updated.run_id ? updated : r)),
-      );
-      if (selectedBranchId === branchId) setSelectedBranchId(null);
-      if (
-        selectedClaimId &&
-        !updated.brief_claims.some((c) => c.id === selectedClaimId)
-      ) {
-        setSelectedClaimId(updated.brief_claims[0]?.id ?? null);
+      const updated = await cancelBranch(targetRunId, branchId);
+      if (isStreaming) {
+        setLiveBranches((prev) =>
+          prev.map((b) =>
+            b.id === branchId ? { ...b, status: "CANCELLED_BY_USER" } : b,
+          ),
+        );
+      } else {
+        setActiveRun(updated);
+        setRuns((prev) =>
+          prev.map((r) => (r.run_id === updated.run_id ? updated : r)),
+        );
+        if (selectedBranchId === branchId) setSelectedBranchId(null);
+        if (
+          selectedClaimId &&
+          !updated.brief_claims.some((c) => c.id === selectedClaimId)
+        ) {
+          setSelectedClaimId(updated.brief_claims[0]?.id ?? null);
+        }
       }
     } catch (err) {
       setErrorMsg(
@@ -253,6 +269,7 @@ export default function ResearchHomePage() {
   async function handleDeleteRun(runId: string) {
     try {
       await deleteRun(runId);
+      setConfirmDeleteRunId(null);
       const remaining = runs.filter((r) => r.run_id !== runId);
       setRuns(remaining);
       if (activeRun?.run_id === runId) {
@@ -476,14 +493,33 @@ export default function ResearchHomePage() {
                     <span className="font-data text-[11px] text-[#52525B]">
                       {run.branches.length} br
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRun(run.run_id)}
-                      aria-label={`Delete run ${run.run_id}`}
-                      className="rounded p-1 text-[#66666E] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
-                    >
-                      <Trash size={14} aria-hidden="true" />
-                    </button>
+                    {confirmDeleteRunId === run.run_id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRun(run.run_id)}
+                          className="ui-pill rounded border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-medium text-[#BE123C] hover:bg-[#FFE4E6]"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteRunId(null)}
+                          className="ui-pill rounded border border-[#E2E0D8] bg-white px-2 py-0.5 text-[11px] text-[#52525B] hover:bg-[#F1EFE9]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteRunId(run.run_id)}
+                        aria-label={`Delete run ${run.run_id}`}
+                        className="rounded p-1 text-[#66666E] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                      >
+                        <Trash size={14} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

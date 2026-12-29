@@ -31,6 +31,7 @@ export default function SourcesPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -130,6 +131,7 @@ export default function SourcesPage() {
     setSuccessMsg(null);
     try {
       await deleteSource(sourceId);
+      setConfirmDeleteId(null);
       setSources((prev) => prev.filter((s) => s.id !== sourceId));
       setSuccessMsg("Custom source removed from workspace.");
     } catch (err) {
@@ -388,14 +390,33 @@ export default function SourcesPage() {
                       ) : null}
                     </div>
                     {src.is_custom ? (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(src.id)}
-                        aria-label={`Delete source ${src.title}`}
-                        className="rounded p-1 text-[#66666E] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
-                      >
-                        <Trash size={15} aria-hidden="true" />
-                      </button>
+                      confirmDeleteId === src.id ? (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(src.id)}
+                            className="ui-pill rounded border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-medium text-[#BE123C] hover:bg-[#FFE4E6]"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="ui-pill rounded border border-[#E2E0D8] bg-white px-2 py-0.5 text-[11px] text-[#52525B] hover:bg-[#F1EFE9]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(src.id)}
+                          aria-label={`Delete source ${src.title}`}
+                          className="rounded p-1 text-[#66666E] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                        >
+                          <Trash size={15} aria-hidden="true" />
+                        </button>
+                      )
                     ) : null}
                   </div>
 

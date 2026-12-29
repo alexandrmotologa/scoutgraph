@@ -53,7 +53,7 @@ export function VerifiedBrief({
 
   const visibleClaims = claims.filter((claim) => {
     if (!showPruned && claim.status === "PRUNED") return false;
-    if (selectedBranchId && claim.status !== "PRUNED") {
+    if (selectedBranchId) {
       return claim.branch_ids.includes(selectedBranchId);
     }
     return true;
@@ -115,11 +115,14 @@ export function VerifiedBrief({
             const isSelected = selectedClaimId === claim.id;
             const isPruned = claim.status === "PRUNED";
             const badge = STATUS_BADGE[claim.status];
-            const sourceCodes = Array.from(
+            const sourceLabels = Array.from(
               new Set(
                 claim.evidence_card_ids
-                  .map((id) => cardMap.get(id)?.source_code)
-                  .filter((code): code is string => Boolean(code)),
+                  .map((id) => {
+                    const card = cardMap.get(id);
+                    return card ? `${card.source_code} · c${card.chunk_index}` : null;
+                  })
+                  .filter((label): label is string => Boolean(label)),
               ),
             );
 
@@ -160,12 +163,12 @@ export function VerifiedBrief({
                         <span className="ui-pill font-data text-[10px] px-1.5 py-0.5 rounded border border-[#E2E0D8] bg-[#F7F6F2] text-[#52525B]">
                           overlap {claim.overlap_score.toFixed(2)}
                         </span>
-                        {sourceCodes.map((code) => (
+                        {sourceLabels.map((label) => (
                           <span
-                            key={code}
+                            key={label}
                             className="ui-pill font-data text-[10px] px-1.5 py-0.5 rounded border border-[#E2E0D8] bg-white text-[#18181B]"
                           >
-                            {code}
+                            {label}
                           </span>
                         ))}
                         {isPruned && claim.unmatched_numbers.length > 0 ? (

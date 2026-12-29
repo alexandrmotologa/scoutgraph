@@ -193,9 +193,15 @@ export function FanOutTree({
                         {"->"}
                         {branch.handoff_tokens} tok
                       </span>
-                      <span className="ml-1.5 text-[#166534]">
-                        -{branchPct}%
-                      </span>
+                      {branch.handoff_tokens > branch.raw_tokens ? (
+                        <span className="ml-1.5 text-[#B45309]">
+                          +{branch.handoff_tokens - branch.raw_tokens} overhead
+                        </span>
+                      ) : (
+                        <span className="ml-1.5 text-[#166534]">
+                          -{branchPct}%
+                        </span>
+                      )}
                     </>
                   ) : (
                     <span>{branch.latency_ms}ms</span>

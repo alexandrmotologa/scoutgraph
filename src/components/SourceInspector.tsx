@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, MagnifyingGlass, CheckCircle, Warning, XCircle } from "@phosphor-icons/react";
 import { verifyCustomClaim } from "@/lib/api";
 import type { ArtifactSummary, BranchRecord, BriefClaim, EvidenceCard } from "@/lib/types";
@@ -27,6 +27,12 @@ export function SourceInspector({
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<BriefClaim | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTestInput("");
+    setTestResult(null);
+    setTestError(null);
+  }, [runId]);
 
   const branchMap = new Map(branches.map((b) => [b.id, b]));
 
@@ -125,7 +131,7 @@ export function SourceInspector({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="ui-pill font-data text-[11px] font-medium px-2 py-0.5 rounded border border-[#E2E0D8] bg-white text-[#18181B]">
-                        {card.source_code}
+                        {card.source_code} · c{card.chunk_index}
                       </span>
                       <span className="ui-pill font-data text-[11px] text-[#52525B]">
                         conf {Math.round(card.confidence * 100)}%
@@ -179,7 +185,9 @@ export function SourceInspector({
                     {art.preview}
                   </p>
                   <p className="font-data text-[10px] text-[#66666E]">
-                    quarantined chunk {art.chunk_id}
+                    {art.chunk_id.includes(":")
+                      ? `chunk ${art.chunk_id.split(":").slice(1).join(":")} · quarantined`
+                      : `quarantined chunk ${art.chunk_id}`}
                   </p>
                 </div>
               ))
