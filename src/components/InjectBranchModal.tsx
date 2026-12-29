@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "@phosphor-icons/react";
 
 interface Props {
@@ -29,6 +29,15 @@ export function InjectBranchModal({
 }: Props) {
   const [angle, setAngle] = useState("");
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -83,6 +92,7 @@ export function InjectBranchModal({
               id="inject-angle-input"
               type="text"
               required
+              autoFocus
               minLength={3}
               maxLength={300}
               value={angle}

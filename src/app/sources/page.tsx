@@ -421,6 +421,7 @@ export default function SourcesPage() {
                     className="ui-pill text-xs font-medium text-[#0E7490] hover:underline"
                   >
                     {isExpanded ? "Collapse" : "Read full"}
+                    <span className="sr-only"> {src.title}</span>
                   </button>
                 </div>
               </article>
