@@ -279,3 +279,95 @@ def test_off_topic_branch_reports_no_evidence_without_crashing(client):
     assert injected["status"] == "NO_EVIDENCE"
     assert injected["raw_tokens"] == 0
     assert client.delete(f"/api/runs/{run_id}", headers=WS_HEADERS).status_code == 200
+
+
+def test_rate_limit_cannot_be_bypassed_by_rotating_workspace_header(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOUTGRAPH_RATE_LIMIT_REQUESTS", "5")
+    monkeypatch.setenv("SCOUTGRAPH_RATE_LIMIT_WINDOW_SECONDS", "60")
+    storage = SQLiteStorage(str(tmp_path / "rl_test.db"))
+    set_storage_for_tests(storage)
+    app = create_app()
+    try:
+        with TestClient(app) as c:
+            statuses = []
+            for idx in range(7):
+                resp = c.post(
+                    "/api/runs",
+                    headers={
+                        "X-Scoutgraph-Workspace-Id": f"rotating-ws-{idx}",
+                        "X-Forwarded-For": "203.0.113.42",
+                    },
+                    json={"question": "Evaluate migrating from Pinecone to pgvector across cost and GDPR."},
+                )
+                statuses.append(resp.status_code)
+            assert statuses[:5] == [201, 201, 201, 201, 201]
+            assert 429 in statuses[5:]
+    finally:
+        set_storage_for_tests(None)
+
+
+def test_rate_limit_falls_back_to_memory_when_storage_fails(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOUTGRAPH_RATE_LIMIT_REQUESTS", "5")
+    monkeypatch.setenv("SCOUTGRAPH_RATE_LIMIT_WINDOW_SECONDS", "60")
+    storage = SQLiteStorage(str(tmp_path / "rl_fail.db"))
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("db unavailable")
+
+    monkeypatch.setattr(storage, "consume_rate_limit", boom)
+    set_storage_for_tests(storage)
+    app = create_app()
+    try:
+        with TestClient(app) as c:
+            statuses = []
+            for _ in range(7):
+                resp = c.post(
+                    "/api/runs",
+                    headers={
+                        "X-Scoutgraph-Workspace-Id": "fallback-ws-1",
+                        "X-Forwarded-For": "198.51.100.99",
+                    },
+                    json={"question": "Evaluate migrating from Pinecone to pgvector across cost and GDPR."},
+                )
+                statuses.append(resp.status_code)
+            assert 429 in statuses[5:]
+    finally:
+        set_storage_for_tests(None)
+
+
+def test_duplicate_injected_angle_returns_409_and_branch_status_persists(client):
+    resp = client.post(
+        "/api/runs",
+        headers=WS_HEADERS,
+        json={
+            "question": "Evaluate migrating from Pinecone to pgvector across cost and GDPR.",
+            "preset_key": "pinecone-pgvector-eu",
+        },
+    )
+    run = resp.json()["run"]
+    run_id = run["run_id"]
+    existing_angle = run["branches"][0]["angle"].upper()
+
+    dup = client.post(
+        f"/api/runs/{run_id}/branches/inject",
+        headers=WS_HEADERS,
+        json={"angle": existing_angle},
+    )
+    assert dup.status_code == 409
+
+    # Verify DB-backed mid-flight cancel leaves RUNNING run status intact
+    from scoutgraph.graph import cancel_branch_and_resynthesize
+    from scoutgraph.models import RunRecord
+    from scoutgraph.storage import get_storage
+
+    st = get_storage()
+    first_br = run["branches"][0]["id"]
+    running_copy = RunRecord(**{**run, "status": "RUNNING"})
+    st.save_run(running_copy)
+    updated = cancel_branch_and_resynthesize(st, "test-workspace-alpha", run_id, first_br)
+    assert updated is not None
+    assert updated.status == "RUNNING"
+    assert st.get_branch_status("test-workspace-alpha", run_id, first_br) == "CANCELLED_BY_USER"
+
+    assert client.delete(f"/api/runs/{run_id}", headers=WS_HEADERS).status_code == 200
+
