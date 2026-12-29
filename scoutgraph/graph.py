@@ -137,6 +137,11 @@ def build_research_graph(
             {"run_id": run_id, "branch_id": task.id, "angle": task.angle, "status": "RUNNING"},
         )
         cancelled = CANCEL_REGISTRY.is_cancelled(run_id, task.id)
+        if not cancelled:
+            try:
+                cancelled = storage.get_branch_status(workspace_id, run_id, task.id) == "CANCELLED_BY_USER"
+            except Exception:
+                cancelled = False
         branch, artifacts = execute_branch_worker(
             storage=storage,
             workspace_id=workspace_id,
@@ -154,9 +159,15 @@ def build_research_graph(
 
     def synthesizer_and_verifier_node(state: ResearchGraphState) -> dict[str, Any]:
         ordered = sorted(state["branch_results"], key=lambda b: b.branch_order)
-        # Re-read any cancellation applied right before synthesis completes
+        # Re-read any cancellation applied in-memory or by another worker via storage
+        persisted_run = storage.get_run(state["workspace_id"], state["run_id"])
+        cancelled_ids = {
+            b.id for b in (persisted_run.branches if persisted_run else []) if b.status == "CANCELLED_BY_USER"
+        }
         for br in ordered:
-            if CANCEL_REGISTRY.is_cancelled(state["run_id"], br.id) and br.status != "CANCELLED_BY_USER":
+            if (
+                CANCEL_REGISTRY.is_cancelled(state["run_id"], br.id) or br.id in cancelled_ids
+            ) and br.status != "CANCELLED_BY_USER":
                 br.status = "CANCELLED_BY_USER"
                 storage.save_branch(state["workspace_id"], br)
 
@@ -312,6 +323,11 @@ def cancel_branch_and_resynthesize(
     target.updated_at = utc_now_iso()
     storage.save_branch(workspace_id, target)
 
+    # While a LangGraph stream is still RUNNING, persist cancellation and let synthesizer re-read it
+    if run.status == "RUNNING":
+        log_event("branch_cancelled_mid_flight", run_id=run_id, branch_id=branch_id)
+        return run
+
     include_stress = any(c.section == "Draft Risk Check" for c in run.brief_claims)
     claims, edges, summary_md, engine_mode = synthesize_and_verify(
         question=run.question,
@@ -349,6 +365,9 @@ def inject_branch_and_resynthesize(
         return None, "not_found"
     if len(run.branches) >= MAX_SUBTASKS:
         return run, "branch_limit"
+    normalized_angle = " ".join(angle.strip().lower().split())
+    if any(" ".join(b.angle.strip().lower().split()) == normalized_angle for b in run.branches):
+        return run, "duplicate_angle"
 
     effective_query = (query or f"{angle} {run.question}").strip()
     subtask = SubTask(

@@ -206,8 +206,9 @@ def execute_branch_worker(
 
         # Real handoff tokens measured from the exact JSON cards handed across fan-in boundary
         handoff_tokens = sum(estimate_tokens(_serialize_card_for_handoff(c)) for c in cards)
-        # Ensure we never report negative quarantine ratio on tiny custom snippets
-        ratio = compute_quarantine_ratio(raw_tokens, min(handoff_tokens, raw_tokens) if raw_tokens > 0 else 0)
+        relevant_raw_tokens = sum((c.token_count or estimate_tokens(c.content)) for c in relevant)
+        handoff_overhead = max(0, handoff_tokens - raw_tokens)
+        ratio = compute_quarantine_ratio(raw_tokens, handoff_tokens)
         elapsed_ms = max(1, int((time.perf_counter() - started) * 1000))
 
         branch = BranchRecord(
@@ -231,7 +232,9 @@ def execute_branch_worker(
             run_id=run_id,
             branch_id=subtask.id,
             raw_tokens=raw_tokens,
+            relevant_raw_tokens=relevant_raw_tokens,
             handoff_tokens=handoff_tokens,
+            handoff_overhead=handoff_overhead,
             quarantine_ratio=ratio,
             cards=len(cards),
         )

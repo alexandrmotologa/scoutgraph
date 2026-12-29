@@ -63,7 +63,10 @@ def strip_html_to_text(raw: str) -> str:
 
 
 def fetch_safe_url_text(raw_url: str) -> tuple[str, str]:
-    """Fetch HTTPS text content without redirects, capped at 512 KB."""
+    """Fetch HTTPS text content without redirects, capped at 512 KB, with post-connect peer IP check.
+
+    Note: In public deployments without an egress proxy, keep SCOUTGRAPH_ENABLE_URL_INGEST=false.
+    """
     safe_url = validate_safe_https_url(raw_url)
     chunks: list[bytes] = []
     total = 0
@@ -71,6 +74,21 @@ def fetch_safe_url_text(raw_url: str) -> tuple[str, str]:
         with client.stream("GET", safe_url, headers={"User-Agent": "scoutgraph-reader/0.1"}) as resp:
             if 300 <= resp.status_code < 400:
                 raise ValueError("Redirects are disabled for SSRF safety.")
+            # Post-connect DNS rebinding guard: verify the actual socket peer IP before reading body
+            network_stream = resp.extensions.get("network_stream")
+            if network_stream is not None:
+                server_addr = network_stream.get_extra_info("server_addr")
+                if server_addr and isinstance(server_addr, tuple) and server_addr[0]:
+                    if _is_forbidden_ip(str(server_addr[0])):
+                        raise ValueError("Connected peer IP is blocked by SSRF policy.")
+            content_length = resp.headers.get("content-length")
+            if content_length:
+                try:
+                    if int(content_length) > MAX_URL_BYTES:
+                        raise ValueError("Remote document exceeds the 512 KB limit.")
+                except ValueError as exc:
+                    if "512 KB" in str(exc):
+                        raise
             resp.raise_for_status()
             ctype = (resp.headers.get("content-type") or "").lower()
             if ctype and not any(t in ctype for t in ("text/", "application/json", "application/xml")):

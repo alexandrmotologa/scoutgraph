@@ -6,6 +6,7 @@ import asyncio
 import json
 import queue
 import threading
+import time
 from importlib.metadata import version as pkg_version
 from typing import Any
 
@@ -75,6 +76,35 @@ def create_app() -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    _fallback_rl_lock = threading.Lock()
+    _fallback_rl_buckets: dict[str, tuple[float, int]] = {}
+
+    def _resolve_client_ip(request: Request) -> str:
+        forwarded = request.headers.get("x-forwarded-for") or ""
+        if forwarded:
+            first_hop = forwarded.split(",")[0].strip()
+            if first_hop:
+                return first_hop
+        return request.client.host if request.client else "unknown"
+
+    def _consume_fallback_rate_limit(bucket_key: str, limit: int, window_seconds: int) -> tuple[bool, int, int]:
+        now = time.time()
+        with _fallback_rl_lock:
+            # Prune expired buckets when map grows
+            if len(_fallback_rl_buckets) > 512:
+                expired = [k for k, (ws, _) in _fallback_rl_buckets.items() if now - ws >= window_seconds]
+                for key in expired:
+                    _fallback_rl_buckets.pop(key, None)
+            entry = _fallback_rl_buckets.get(bucket_key)
+            if not entry or (now - entry[0]) >= window_seconds:
+                _fallback_rl_buckets[bucket_key] = (now, 1)
+                return True, max(0, limit - 1), 0
+            new_count = entry[1] + 1
+            _fallback_rl_buckets[bucket_key] = (entry[0], new_count)
+            if new_count > limit:
+                return False, 0, max(1, int(window_seconds - (now - entry[0])))
+            return True, max(0, limit - new_count), 0
+
     def enforce_rate_limit(
         request: Request,
         workspace_id: str,
@@ -82,9 +112,9 @@ def create_app() -> FastAPI:
         scope: str = "api",
     ) -> None:
         cfg = get_settings()
-        client_ip = request.client.host if request.client else "unknown"
-        bucket = f"sg:{scope}:{workspace_id}:{client_ip}".lower()
-        # Keep bucket key strictly matching SQL check regex
+        client_ip = _resolve_client_ip(request)
+        # Scope bucket by IP (not client-chosen workspace_id) so rotating headers cannot bypass limits
+        bucket = f"sg:{scope}:ip:{client_ip}".lower()
         safe_bucket = "".join(ch if (ch.isalnum() or ch in ":_-") else "_" for ch in bucket)[:120]
         try:
             allowed, remaining, retry_after = storage.consume_rate_limit(
@@ -93,8 +123,10 @@ def create_app() -> FastAPI:
                 window_seconds=cfg.rate_limit_window_seconds,
             )
         except Exception as exc:
-            log_event("rate_limit_check_error", error=type(exc).__name__)
-            return
+            log_event("rate_limit_fallback_memory", error=type(exc).__name__, workspace_id=workspace_id)
+            allowed, remaining, retry_after = _consume_fallback_rate_limit(
+                safe_bucket, cfg.rate_limit_requests, cfg.rate_limit_window_seconds
+            )
         if not allowed:
             raise HTTPException(
                 status_code=429,
@@ -345,6 +377,11 @@ def create_app() -> FastAPI:
             raise HTTPException(
                 status_code=409,
                 detail=f"Maximum parallel branch limit ({MAX_SUBTASKS}) reached for this run.",
+            )
+        if err == "duplicate_angle":
+            raise HTTPException(
+                status_code=409,
+                detail="A branch with this research angle already exists in this run.",
             )
         return {"run": updated.model_dump()}
 

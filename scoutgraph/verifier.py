@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
 import httpx
 
@@ -337,7 +336,3 @@ def summarize_quarantine_metrics(branches: list[BranchRecord]) -> tuple[int, int
         return 0, 0, 0.0
     ratio = max(0.0, min(1.0, 1.0 - (handoff_total / raw_total)))
     return raw_total, handoff_total, round(ratio, 4)
-
-
-def verify_run_structure_helper(value: Any) -> bool:
-    return bool(value)

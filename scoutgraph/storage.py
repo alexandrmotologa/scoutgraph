@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -37,6 +38,8 @@ from scoutgraph.models import (
     SourceRecord,
 )
 from scoutgraph.seed import SEED_SOURCES
+
+RUN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{3,63}$")
 
 
 def utc_now_iso() -> str:
@@ -675,6 +678,15 @@ class SQLiteStorage:
             run.branches = grouped.get(run.run_id, [])
         return runs
 
+    def get_branch_status(self, workspace_id: str, run_id: str, branch_id: str) -> str | None:
+        ws = validate_workspace_id(workspace_id)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT status FROM scoutgraph_branches WHERE workspace_id = ? AND run_id = ? AND id = ?",
+                (ws, run_id, branch_id),
+            ).fetchone()
+        return str(row["status"]) if row else None
+
     def get_run(self, workspace_id: str, run_id: str) -> RunRecord | None:
         ws = validate_workspace_id(workspace_id)
         with self._lock:
@@ -785,6 +797,13 @@ class SupabaseRestStorage:
         self.anon_key = anon_key
         self._seeded_cache: set[str] = set()
         self._cache_lock = threading.Lock()
+        self._client = httpx.Client(
+            timeout=10.0,
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        )
+
+    def close(self) -> None:
+        self._client.close()
 
     def _headers(
         self,
@@ -821,8 +840,7 @@ class SupabaseRestStorage:
         last_exc: Exception | None = None
         for attempt in range(2):
             try:
-                with httpx.Client(timeout=10.0) as client:
-                    resp = client.request(method, url, headers=headers, params=params, json=json_body)
+                resp = self._client.request(method, url, headers=headers, params=params, json=json_body)
                 if resp.status_code >= 500 and attempt == 0:
                     time.sleep(0.25)
                     continue
@@ -1186,7 +1204,10 @@ class SupabaseRestStorage:
         runs = [RunRecord(**r, branches=[]) for r in rows]
         if not runs:
             return []
-        run_ids_filter = ",".join(r.run_id for r in runs)
+        safe_run_ids = [r.run_id for r in runs if RUN_ID_RE.match(r.run_id)]
+        if not safe_run_ids:
+            return runs
+        run_ids_filter = ",".join(safe_run_ids)
         b_rows = self._request(
             "GET",
             "scoutgraph_branches",
@@ -1204,6 +1225,24 @@ class SupabaseRestStorage:
         for run in runs:
             run.branches = grouped.get(run.run_id, [])
         return runs
+
+    def get_branch_status(self, workspace_id: str, run_id: str, branch_id: str) -> str | None:
+        ws = validate_workspace_id(workspace_id)
+        rows = self._request(
+            "GET",
+            "scoutgraph_branches",
+            workspace_id=ws,
+            params={
+                "select": "status",
+                "workspace_id": f"eq.{ws}",
+                "run_id": f"eq.{run_id}",
+                "id": f"eq.{branch_id}",
+                "limit": "1",
+            },
+        ).json()
+        if not rows:
+            return None
+        return str(rows[0]["status"])
 
     def get_run(self, workspace_id: str, run_id: str) -> RunRecord | None:
         ws = validate_workspace_id(workspace_id)
