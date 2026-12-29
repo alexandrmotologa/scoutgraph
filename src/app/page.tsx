@@ -396,7 +396,7 @@ export default function ResearchHomePage() {
       </section>
 
       {/* Initial loading / empty state */}
-      {loadingInitial ? (
+      {loadingInitial && !activeRun ? (
         <div className="rounded-lg border border-[#E2E0D8] bg-white p-8 text-center">
           <p className="text-sm text-[#52525B]">Loading workspace...</p>
         </div>
@@ -450,7 +450,7 @@ export default function ResearchHomePage() {
               onSelectClaim={(cid) => setSelectedClaimId(cid)}
             />
           </div>
-          <div className="lg:col-span-5 min-w-0">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20">
             <SourceInspector
               runId={activeRun.run_id}
               selectedClaim={selectedClaim}

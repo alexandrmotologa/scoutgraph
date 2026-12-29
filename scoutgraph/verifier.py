@@ -34,16 +34,14 @@ def _deterministic_draft_sentences(
     if not completed:
         return []
 
+    seen_texts: set[str] = set()
     for branch in completed:
-        card = branch.evidence_cards[0]
-        quote = card.verbatim_quote.strip().rstrip(".")
-        sentences.append((branch.angle, f"{quote}."))
-        if len(branch.evidence_cards) > 1:
-            second = branch.evidence_cards[1]
-            s_quote = second.verbatim_quote.strip().rstrip(".")
-            if s_quote and s_quote.lower() != quote.lower():
-                # Shorten slightly if long while retaining verbatim entities and numbers
-                sentences.append((branch.angle, f"{s_quote}."))
+        for card in branch.evidence_cards[:2]:
+            quote = card.verbatim_quote.strip().rstrip(".")
+            key = quote.lower()
+            if quote and key not in seen_texts:
+                seen_texts.add(key)
+                sentences.append((branch.angle, f"{quote}."))
 
     # Add one cross-branch directional synthesis qualifier so reviewers inspect partial support
     if len(completed) >= 2:
