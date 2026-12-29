@@ -79,7 +79,10 @@ export function FanOutTree({
           </span>
           {rawTokens > 0 ? (
             <span className="ui-pill font-data text-xs px-2 py-0.5 rounded border border-[#BBF7D0] bg-[#ECFDF5] text-[#166534]">
-              -{savingsPct}% context ({rawTokens.toLocaleString()} raw to {handoffTokens.toLocaleString()} handoff)
+              -{savingsPct}% context
+              <span className="hidden sm:inline">
+                {" "}({rawTokens.toLocaleString()} raw to {handoffTokens.toLocaleString()} handoff)
+              </span>
             </span>
           ) : null}
         </div>

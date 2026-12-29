@@ -32,11 +32,11 @@ export function NavBar() {
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-[#E2E0D8] bg-[#F7F6F2]/95 backdrop-blur-sm">
-      <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+      <div className="w-full max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-6 min-w-0">
           <Link
             href="/"
-            className="flex items-center gap-2 shrink-0 whitespace-nowrap text-[#18181B] focus-visible:rounded-sm"
+            className="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap text-[#18181B] focus-visible:rounded-sm"
             aria-label="scoutgraph home"
           >
             <svg
@@ -58,12 +58,12 @@ export function NavBar() {
                 strokeLinecap="round"
               />
             </svg>
-            <span className="font-editorial text-[19px] font-medium tracking-[-0.02em]">
+            <span className="font-editorial text-[17px] sm:text-[19px] font-medium tracking-[-0.02em]">
               scoutgraph
             </span>
           </Link>
 
-          <nav aria-label="Primary" className="flex items-center gap-1 overflow-x-auto scrollbar-warm">
+          <nav aria-label="Primary" className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto scrollbar-warm">
             {NAV_ITEMS.map((item) => {
               const active =
                 item.href === "/"
@@ -73,7 +73,7 @@ export function NavBar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`ui-pill rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`ui-pill rounded-md px-2 sm:px-3 py-1.5 text-[13px] sm:text-sm font-medium transition-colors ${
                     active
                       ? "bg-white text-[#18181B] border border-[#E2E0D8]"
                       : "text-[#52525B] border border-transparent hover:text-[#18181B] hover:bg-[#F1EFE9]"

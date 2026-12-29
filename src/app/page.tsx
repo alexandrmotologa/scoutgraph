@@ -356,7 +356,7 @@ export default function ResearchHomePage() {
               })}
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-1.5 text-xs text-[#52525B] whitespace-nowrap cursor-pointer">
                 <input
                   type="checkbox"

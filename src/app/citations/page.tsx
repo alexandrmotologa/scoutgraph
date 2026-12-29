@@ -145,7 +145,7 @@ function CitationsContent() {
           </p>
         </div>
 
-        <div className="no-print flex flex-wrap items-center gap-2 shrink-0">
+        <div className="no-print flex flex-wrap items-center gap-2">
           {runs.length > 1 ? (
             <select
               aria-label="Select research run"
