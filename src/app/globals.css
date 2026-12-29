@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f7f6f2;
+  --bg-paper: #ffffff;
+  --bg-subtle: #f1efe9;
+  --border-divider: #e2e0d8;
+  --border-strong: #c9c6bc;
+  --ink-primary: #18181b;
+  --ink-secondary: #52525b;
+  --ink-tertiary: #66666e;
+
+  --verified: #166534;
+  --verified-bg: #ecfdf5;
+  --verified-border: #bbf7d0;
+
+  --branch: #0e7490;
+  --branch-bg: #ecfeff;
+  --branch-border: #a5f3fc;
+
+  --partial: #b45309;
+  --partial-bg: #fffbeb;
+  --partial-border: #fde68a;
+
+  --pruned: #be123c;
+  --pruned-bg: #fff1f2;
+  --pruned-border: #fecdd3;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    min-height: 100vh;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: #dbeafe;
+    color: #18181b;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--branch);
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  select {
+    cursor: pointer;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-newsreader), "Newsreader", Georgia, "Times New Roman", serif;
+}
+
+.font-data {
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.scrollbar-warm::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scrollbar-warm::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-warm::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+@keyframes sg-pulse-border {
+  0%,
+  100% {
+    border-color: var(--branch-border);
+  }
+  50% {
+    border-color: var(--branch);
+  }
+}
+
+.branch-running {
+  animation: sg-pulse-border 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .branch-running {
+    animation: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #18181b !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-full {
+    width: 100% !important;
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
